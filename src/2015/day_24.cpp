@@ -100,7 +100,7 @@ namespace {
         );
     }
 
-    template<int N>
+    template<size_t N>
     int smallest_set_size(const std::vector<std::array<set_token, N>>& triples) {
         return r::min(
             triples | rv::transform(
@@ -117,7 +117,7 @@ namespace {
         );
     }
 
-    template<int N>
+    template<size_t N>
     std::vector<set_token> smallest_sets(const std::vector<std::array<set_token, N>>& triples) {
         auto small_sz = smallest_set_size(triples);
         std::unordered_set<set_token> small_sets;
