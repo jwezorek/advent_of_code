@@ -17,16 +17,19 @@ namespace rv = std::ranges::views;
 namespace {
 
     int prod_of_three_from_sorted_histogram(const std::vector<int>& inp, bool ascending) {
-        std::unordered_map<int, int> counts;
+
+        std::unordered_map<int, int> histogram;
         for (const auto& i : inp) {
-            ++counts[i];
+            ++histogram[i];
         }
-        auto counts_vec = counts | rv::transform(
-            [](const auto& pair)->std::tuple<int, int> {
+
+        auto pairs = histogram | rv::transform(
+                [](const auto& pair)->std::tuple<int, int> {
                     return { pair.first, pair.second };
                 }
-            )| r::to<std::vector>();
-        r::sort(counts_vec,
+            ) | r::to<std::vector>();
+
+        r::sort(pairs,
             [ascending](const auto& lhs, const auto& rhs)->bool {
                 if (ascending) {
                     return std::get<1>(lhs) < std::get<1>(rhs);
@@ -35,7 +38,9 @@ namespace {
                 }
             }
         );
-        return r::fold_left(counts_vec | rv::take(3) | rv::keys,
+
+        return r::fold_left(
+            pairs | rv::take(3) | rv::keys,
             1,
             std::multiplies<int>()
         );
