@@ -6,7 +6,7 @@
 
 void aoc::y2026::do_advent_of_code(int day) {
     const static auto advent_of_code_2026 = std::vector<std::function<void()>>{
-        []() { day_01( "<unknown>" ); },
+        []() { day_01( "Dusty Shed" ); },
         []() { day_02( "<unknown>" ); },
         []() { day_03( "<unknown>" ); },
         []() { day_04( "<unknown>" ); },
