@@ -14,27 +14,19 @@ namespace rv = std::ranges::views;
 
 namespace {
 
+
+
     int distance_between_waypoints(char from, char to) {
         if (from == to) {
             return 6;
         }
         const std::string cmds = "roygbv";
-        static std::unordered_map<char, int> pos_tbl = {
-            { 'r', 0 },
-            { 'o', 1 },
-            { 'y', 2 },
-            { 'g', 3 },
-            { 'b', 4 },
-            { 'v', 5 }
+        const static std::unordered_map<char, int> pos_tbl = {
+            { 'r', 0 },{ 'o', 1 },{ 'y', 2 },{ 'g', 3 },{ 'b', 4 },{ 'v', 5 }
         };
 
-        static std::unordered_map<std::string, int> tbl;
-        std::string key = std::vector<char>{ from, to } | r::to<std::string>();
-        if (tbl.contains(key)) {
-            return tbl[key];
-        }
         int count = 0;
-        int pos = pos_tbl[from];
+        int pos = pos_tbl.at(from);
         for (int i = 1; i < 6; ++i) {
             ++count;
             auto idx = (pos + i) % 6;
@@ -42,7 +34,7 @@ namespace {
                 break;
             }
         }
-        tbl[key] = count;
+
         return count;
     }
 
@@ -54,6 +46,19 @@ namespace {
             curr_loc = cmd;
         }
         return total_dist;
+    }
+
+    std::string sort_by_rvbgyo(const std::string& str) {
+        auto cmds = str;
+        const static std::unordered_map<char, int> pos_tbl = {
+            { 'r', 0 },{ 'v', 1 },{ 'b', 2 },{ 'g', 3 },{ 'y', 4 },{ 'o', 5 }
+        };
+        r::sort(cmds,
+            [&](char lhs, char rhs) {
+                return pos_tbl.at(lhs) < pos_tbl.at(rhs);
+            }
+        );
+        return cmds;
     }
 }
 
@@ -67,6 +72,10 @@ void aoc::y2026::day_02(const std::string& title) {
 
     std::println("--- Day 2: {} ---", title);
     std::println("  part 1: {}", total_distance_of_waypoints( inp ));
-    std::println("  part 2: {}", 0);
+    std::println("  part 2: {}", 
+        total_distance_of_waypoints(
+            sort_by_rvbgyo( inp )
+        )
+    );
     
 }
