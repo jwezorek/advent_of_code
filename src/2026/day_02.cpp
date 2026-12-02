@@ -28,9 +28,8 @@ namespace {
     }
 
     int total_distance_of_waypoints(const std::string& inp) {
-        auto cmds = 'r' + inp;
         return r::fold_left(
-            cmds | rv::adjacent<2> | rv::transform(
+            ('r' + inp) | rv::adjacent<2> | rv::transform(
                 [](auto&& pair)->int {
                     auto [from, to] = pair;
                     return distance_between_waypoints(from, to);
