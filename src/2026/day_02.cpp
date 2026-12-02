@@ -15,25 +15,16 @@ namespace rv = std::ranges::views;
 namespace {
 
     int distance_between_waypoints(char from, char to) {
+
         if (from == to) {
             return 6;
         }
-        const std::string cmds = "roygbv";
+
         const static std::unordered_map<char, int> pos_tbl = {
             { 'r', 0 },{ 'o', 1 },{ 'y', 2 },{ 'g', 3 },{ 'b', 4 },{ 'v', 5 }
         };
 
-        int count = 0;
-        int pos = pos_tbl.at(from);
-        for (int i = 1; i < 6; ++i) {
-            ++count;
-            auto idx = (pos + i) % 6;
-            if (cmds[idx] == to) {
-                break;
-            }
-        }
-
-        return count;
+        return ((pos_tbl.at(to) - pos_tbl.at(from)) + 6) % 6;
     }
 
     int total_distance_of_waypoints(const std::string& cmds) {
