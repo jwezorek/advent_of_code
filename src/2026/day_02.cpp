@@ -27,14 +27,18 @@ namespace {
         return ((pos_tbl.at(to) - pos_tbl.at(from)) + 6) % 6;
     }
 
-    int total_distance_of_waypoints(const std::string& cmds) {
-        int total_dist = 0;
-        char curr_loc = 'r';
-        for (const auto cmd : cmds) {
-            total_dist += distance_between_waypoints(curr_loc, cmd);
-            curr_loc = cmd;
-        }
-        return total_dist;
+    int total_distance_of_waypoints(const std::string& inp) {
+        auto cmds = 'r' + inp;
+        return r::fold_left(
+            cmds | rv::adjacent<2> | rv::transform(
+                [](auto&& pair)->int {
+                    auto [from, to] = pair;
+                    return distance_between_waypoints(from, to);
+                }
+            ),
+            0,
+            std::plus<int>()
+        );
     }
 
     std::string sort_by_rvbgyo(const std::string& str) {
