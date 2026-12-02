@@ -41,16 +41,16 @@ namespace {
     }
 
     std::string sort_by_rvbgyo(const std::string& str) {
-        auto cmds = str;
+        auto waypoints = str;
         const static std::unordered_map<char, int> pos_tbl = {
             { 'r', 0 },{ 'v', 1 },{ 'b', 2 },{ 'g', 3 },{ 'y', 4 },{ 'o', 5 }
         };
-        r::sort(cmds,
+        r::sort(waypoints,
             [&](char lhs, char rhs) {
                 return pos_tbl.at(lhs) < pos_tbl.at(rhs);
             }
         );
-        return cmds;
+        return waypoints;
     }
 }
 
