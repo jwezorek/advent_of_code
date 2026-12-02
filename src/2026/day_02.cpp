@@ -14,8 +14,6 @@ namespace rv = std::ranges::views;
 
 namespace {
 
-
-
     int distance_between_waypoints(char from, char to) {
         if (from == to) {
             return 6;
