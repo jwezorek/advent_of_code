@@ -14,46 +14,6 @@ namespace rv = std::ranges::views;
 /*------------------------------------------------------------------------------------------------*/
 
 namespace {
-    
-    bool is_square_with_nw_and_ne_corners(int nw_x, int ne_x, int n_y, 
-            const std::vector<std::string>& forest) {
-
-        int hgt = static_cast<int>(forest.size());
-        int side = ne_x - nw_x;
-        int s_y = n_y + side;
-        
-        if (s_y >= hgt) {
-            return false;
-        }
-
-        return (forest[n_y][nw_x] == '#' && forest[n_y][ne_x] == '#' &&
-            forest[s_y][nw_x] == '#' && forest[s_y][ne_x] == '#');
-    }
-
-    int count_squares_with_nw_corner(int nw_x, int nw_y, const std::vector<std::string>& forest) {
-        int count = 0;
-        int wd = static_cast<int>(forest.front().size());
-        for (int ne_x = nw_x + 1; ne_x < wd; ++ne_x) {
-            if (forest[nw_y][ne_x] == '#') {
-                count += (is_square_with_nw_and_ne_corners(nw_x, ne_x, nw_y, forest)) ? 1 : 0;
-            }
-        }
-        return count;
-    }
-
-    int count_squares(const std::vector<std::string>& forest) {
-        int count = 0;
-        int wd = static_cast<int>(forest.front().size());
-        int hgt = static_cast<int>(forest.size());
-        for (int y = 0; y < hgt - 1; ++y) {
-            for (int x = 0; x < wd - 1; ++x) {
-                if (forest[y][x] == '#') {
-                    count += count_squares_with_nw_corner(x, y, forest);
-                }
-            }
-        }
-        return count;
-    }
 
     using vec2 = aoc::vec2<int>;
     using vec2_set = aoc::vec2_set<int>;
@@ -114,13 +74,12 @@ namespace {
         };
     }
 
-    int count_squares(const vec2_set& points) {
+    using next_point_fn = std::function<std::vector<vec2>(const vec2&, const vec2_set&)>;
+
+    int count_squares(const vec2_set& points, const next_point_fn& next_point) {
         directed_side_set found;
         for (const auto& pt1 : points) {
-            for (const auto& pt2 : points) {
-                if (pt1 == pt2) {
-                    continue;
-                }
+            for (const auto& pt2 : next_point(pt1, points)) {
 
                 auto sides = get_sides_of_square(pt1, pt2);
                 if (!points.contains(sides[0].v) || !points.contains(sides[1].v) ||
@@ -144,16 +103,42 @@ namespace {
 
         return static_cast<int>(found.size());
     }
+
+    std::vector<vec2> axis_aligned_next_pt(const vec2& pt, const vec2_set& points, int wd) {
+        std::vector<vec2> next;
+        for (int x = pt.x + 1; x < wd; ++x) {
+            vec2 v = { x, pt.y };
+            if (points.contains(v)) {
+                next.push_back(v);
+            }
+        }
+        return next;
+    }
 }
 
 void aoc::y2026::day_03(const std::string& title) {
 
-    auto inp = aoc::file_to_string_vector(
-            aoc::input_path(2026, 3)
-        ); 
+    auto grid = aoc::file_to_string_vector(
+        aoc::input_path(2026, 3)
+    );
+    auto inp = to_point_set(grid);
+    int wd = static_cast<int>(grid.front().size());
 
     std::println("--- Day 3: {} ---", title);
-    std::println("  part 1: {}", count_squares(inp));
-    std::println("  part 2: {}", count_squares(to_point_set(inp)) );
-    
+
+    std::println("  part 1: {}", count_squares(inp,
+            [wd](const ::vec2& pt, const ::vec2_set& points) {
+                return axis_aligned_next_pt(pt, points, wd);
+            }
+        )
+    );
+
+    std::println("  part 1: {}", count_squares(inp,
+        [](const ::vec2& pt, const ::vec2_set& points) {
+                auto temp = points;
+                temp.erase(pt);
+                return temp | r::to<std::vector>();
+            }
+        )
+    );
 }
