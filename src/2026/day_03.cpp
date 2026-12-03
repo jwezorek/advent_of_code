@@ -19,21 +19,21 @@ namespace {
     using vec2_set = aoc::vec2_set<int>;
 
     struct directed_side {
+        vec2 u;
         vec2 v;
-        vec2 delta;
 
         bool operator==(const directed_side& s) const {
-            return v == s.v && delta == s.delta;
+            return u == s.u && v == s.v;
         }
     };
 
     struct hash_directed_side {
         size_t operator()(const directed_side& s) const {
             size_t seed = 0;
-            boost::hash_combine(seed, s.v.x);
+            boost::hash_combine(seed, s.u.x);
+            boost::hash_combine(seed, s.u.y);
             boost::hash_combine(seed, s.v.y);
-            boost::hash_combine(seed, s.delta.y);
-            boost::hash_combine(seed, s.delta.y);
+            boost::hash_combine(seed, s.v.y);
             return seed;
         }
     };
@@ -62,15 +62,14 @@ namespace {
         auto offset_ab = b - a;
         auto offset_bc = rotate_vec2(offset_ab);
         auto offset_cd = rotate_vec2(offset_bc);
-        auto offset_da = rotate_vec2(offset_cd);
         auto c = b + offset_bc;
         auto d = c + offset_cd;
 
         return {
-            directed_side{ a, offset_ab },
-            directed_side{ b, offset_bc },
-            directed_side{ c, offset_cd },
-            directed_side{ d, offset_da }
+            directed_side{ a, b },
+            directed_side{ b, c },
+            directed_side{ c, d },
+            directed_side{ d, a }
         };
     }
 
@@ -83,7 +82,7 @@ namespace {
             for (const auto& b : next_point(a, points)) {
 
                 auto sides = get_sides_of_square(a, b);
-                if (!points.contains(sides[2].v) || !points.contains(sides[3].v)) {
+                if (!points.contains(sides[2].u) || !points.contains(sides[3].u)) {
                     continue;
                 }
 
