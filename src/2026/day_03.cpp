@@ -59,12 +59,8 @@ namespace {
     }
 
     std::tuple<vec2,vec2> get_verts_of_square(const vec2& a, const vec2& b) {
-        auto offset_bc = rotate_vec2(b - a);
-        auto offset_cd = rotate_vec2(offset_bc);
-        auto c = b + offset_bc;
-        auto d = c + offset_cd;
-
-        return { c, d };
+        auto delta = rotate_vec2(b - a);
+        return { b + delta, a + delta };
     }
 
     using next_point_fn = std::function<std::vector<vec2>(const vec2&, const vec2_set&)>;
