@@ -32,7 +32,7 @@ namespace {
             size_t seed = 0;
             boost::hash_combine(seed, s.u.x);
             boost::hash_combine(seed, s.u.y);
-            boost::hash_combine(seed, s.v.y);
+            boost::hash_combine(seed, s.v.x);
             boost::hash_combine(seed, s.v.y);
             return seed;
         }
