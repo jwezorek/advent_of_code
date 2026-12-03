@@ -58,32 +58,32 @@ namespace {
         return { -v.y, v.x };
     }
 
-    std::vector<directed_side> get_sides_of_square(const vec2& pt1, const vec2& pt2) {
-        auto offset_1 = pt2 - pt1;
-        auto offset_2 = rotate_vec2(offset_1);
-        auto offset_3 = rotate_vec2(offset_2);
-        auto offset_4 = rotate_vec2(offset_3);
-        auto pt3 = pt2 + offset_2;
-        auto pt4 = pt3 + offset_3;
+    std::vector<directed_side> get_sides_of_square(const vec2& a, const vec2& b) {
+        auto offset_ab = b - a;
+        auto offset_bc = rotate_vec2(offset_ab);
+        auto offset_cd = rotate_vec2(offset_bc);
+        auto offset_da = rotate_vec2(offset_cd);
+        auto c = b + offset_bc;
+        auto d = c + offset_cd;
 
         return {
-            directed_side{ pt1, offset_1 },
-            directed_side{ pt2, offset_2 },
-            directed_side{ pt3, offset_3 },
-            directed_side{ pt4, offset_4 }
+            directed_side{ a, offset_ab },
+            directed_side{ b, offset_bc },
+            directed_side{ c, offset_cd },
+            directed_side{ d, offset_da }
         };
     }
 
     using next_point_fn = std::function<std::vector<vec2>(const vec2&, const vec2_set&)>;
 
     int count_squares(const vec2_set& points, const next_point_fn& next_point) {
-        directed_side_set found;
-        for (const auto& pt1 : points) {
-            for (const auto& pt2 : next_point(pt1, points)) {
 
-                auto sides = get_sides_of_square(pt1, pt2);
-                if (!points.contains(sides[0].v) || !points.contains(sides[1].v) ||
-                        !points.contains(sides[2].v) || !points.contains(sides[3].v)) {
+        directed_side_set found;
+        for (const auto& a : points) {
+            for (const auto& b : next_point(a, points)) {
+
+                auto sides = get_sides_of_square(a, b);
+                if (!points.contains(sides[2].v) || !points.contains(sides[3].v)) {
                     continue;
                 }
 
@@ -102,6 +102,7 @@ namespace {
         }
 
         return static_cast<int>(found.size());
+
     }
 
     std::vector<vec2> axis_aligned_next_pt(const vec2& pt, const vec2_set& points, int wd) {
@@ -118,14 +119,14 @@ namespace {
 
 void aoc::y2026::day_03(const std::string& title) {
 
+    std::println("--- Day 3: {} ---", title);
+
     auto grid = aoc::file_to_string_vector(
         aoc::input_path(2026, 3)
     );
     auto inp = to_point_set(grid);
+
     int wd = static_cast<int>(grid.front().size());
-
-    std::println("--- Day 3: {} ---", title);
-
     std::println("  part 1: {}", count_squares(inp,
             [wd](const ::vec2& pt, const ::vec2_set& points) {
                 return axis_aligned_next_pt(pt, points, wd);
