@@ -27,7 +27,7 @@ namespace {
         }
     };
 
-    struct hash_directed_side {
+    struct hash_directed_edge {
         size_t operator()(const directed_edge& s) const {
             size_t seed = 0;
             boost::hash_combine(seed, s.u.x);
@@ -38,7 +38,7 @@ namespace {
         }
     };
 
-    using directed_side_set = std::unordered_set<directed_edge, hash_directed_side>;
+    using directed_edge_set = std::unordered_set<directed_edge, hash_directed_edge>;
 
     vec2_set to_point_set(const std::vector<std::string>& grid) {
         vec2_set points;
@@ -71,7 +71,7 @@ namespace {
 
     int count_squares(const vec2_set& points, const next_point_fn& next_point) {
 
-        directed_side_set found;
+        directed_edge_set found;
         for (const auto& a : points) {
             for (const auto& b : next_point(a, points)) {
 
