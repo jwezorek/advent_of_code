@@ -133,7 +133,7 @@ void aoc::y2026::day_03(const std::string& title) {
         )
     );
 
-    std::println("  part 1: {}", count_squares(inp,
+    std::println("  part 2: {}", count_squares(inp,
         [](const ::vec2& pt, const ::vec2_set& points) {
                 auto temp = points;
                 temp.erase(pt);
