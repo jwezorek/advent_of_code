@@ -18,17 +18,17 @@ namespace {
     using vec2 = aoc::vec2<int>;
     using vec2_set = aoc::vec2_set<int>;
 
-    struct directed_side {
+    struct directed_edge {
         vec2 u;
         vec2 v;
 
-        bool operator==(const directed_side& s) const {
+        bool operator==(const directed_edge& s) const {
             return u == s.u && v == s.v;
         }
     };
 
     struct hash_directed_side {
-        size_t operator()(const directed_side& s) const {
+        size_t operator()(const directed_edge& s) const {
             size_t seed = 0;
             boost::hash_combine(seed, s.u.x);
             boost::hash_combine(seed, s.u.y);
@@ -38,7 +38,7 @@ namespace {
         }
     };
 
-    using directed_side_set = std::unordered_set<directed_side, hash_directed_side>;
+    using directed_side_set = std::unordered_set<directed_edge, hash_directed_side>;
 
     vec2_set to_point_set(const std::vector<std::string>& grid) {
         vec2_set points;
@@ -58,19 +58,13 @@ namespace {
         return { -v.y, v.x };
     }
 
-    std::vector<directed_side> get_sides_of_square(const vec2& a, const vec2& b) {
-        auto offset_ab = b - a;
-        auto offset_bc = rotate_vec2(offset_ab);
+    std::tuple<vec2,vec2> get_verts_of_square(const vec2& a, const vec2& b) {
+        auto offset_bc = rotate_vec2(b - a);
         auto offset_cd = rotate_vec2(offset_bc);
         auto c = b + offset_bc;
         auto d = c + offset_cd;
 
-        return {
-            directed_side{ a, b },
-            directed_side{ b, c },
-            directed_side{ c, d },
-            directed_side{ d, a }
-        };
+        return { c, d };
     }
 
     using next_point_fn = std::function<std::vector<vec2>(const vec2&, const vec2_set&)>;
@@ -81,11 +75,14 @@ namespace {
         for (const auto& a : points) {
             for (const auto& b : next_point(a, points)) {
 
-                auto sides = get_sides_of_square(a, b);
-                if (!points.contains(sides[2].u) || !points.contains(sides[3].u)) {
+                auto [c,d] = get_verts_of_square(a, b);
+                if (!points.contains(c) || !points.contains(d)) {
                     continue;
                 }
 
+                std::vector<directed_edge> sides = {
+                    { a,b },{ b,c },{ c,d },{ d,a }
+                };
                 bool already_counted = false;
                 for (const auto& side : sides) {
                     if (found.contains(side)) {
