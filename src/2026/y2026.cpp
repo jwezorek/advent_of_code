@@ -9,7 +9,7 @@ void aoc::y2026::do_advent_of_code(int day) {
         []() { day_01( "Dusty Shed" ); },
         []() { day_02( "Fulminating Farmland" ); },
         []() { day_03( "Foggy Forest" ); },
-        []() { day_04( "<unknown>" ); },
+        []() { day_04( "Perilous Pier" ); },
         []() { day_05( "<unknown>" ); },
         []() { day_06( "<unknown>" ); },
         []() { day_07( "<unknown>" ); },
