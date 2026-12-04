@@ -25,13 +25,20 @@ namespace {
     }
 
     int num_types_of_non_question_mark_chars(const std::string& str) {
-        auto chars = str | rv::filter([](char c) { return c != '?'; }) | r::to<std::unordered_set<char>>();
+        auto chars = str | rv::filter([](char c) { 
+                return c != '?'; 
+                }
+            ) | r::to<std::unordered_set<char>>();
         return static_cast<int>(chars.size());
     }
 
     bool groups_can_be_satisfied(const std::vector<std::string>& groups) {
         for (size_t i = 0; i < groups.front().size(); ++i) {
-            auto ith_chars = groups | rv::transform([i](auto&& str) { return str[i]; }) | r::to<std::string>();
+            auto ith_chars = groups | rv::transform(
+                    [i](auto&& str) { 
+                        return str[i]; 
+                    }
+                ) | r::to<std::string>();
             if (num_types_of_non_question_mark_chars(ith_chars) > 1) {
                 return false;
             }
@@ -61,7 +68,11 @@ void aoc::y2026::day_04(const std::string& title) {
 
     std::println("  part 1: {}",
         r::fold_left(
-            inp | rv::transform([](auto&& s) { return shortest_instruction_seq(s); }),
+            inp | rv::transform(
+                [](auto&& s) { 
+                    return shortest_instruction_seq(s); 
+                }
+            ),
             0,
             std::plus<>()
         )
