@@ -11,7 +11,7 @@ void aoc::y2026::do_advent_of_code(int day) {
         []() { day_03( "Foggy Forest" ); },
         []() { day_04( "Perilous Pier" ); },
         []() { day_05( "Rhythmic Factory" ); },
-        []() { day_06( "<unknown>" ); },
+        []() { day_06( "Obscured Airfield" ); },
         []() { day_07( "<unknown>" ); },
         []() { day_08( "<unknown>" ); },
         []() { day_09( "<unknown>" ); },
