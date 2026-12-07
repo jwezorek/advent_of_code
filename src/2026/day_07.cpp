@@ -2,14 +2,17 @@
 #include "../util/util.h"
 #include "y2026.h"
 #include <boost/multiprecision/cpp_int.hpp>
-#include <map>
-#include <functional>
+#include <boost/multiprecision/eigen.hpp>
+#include <Eigen/SparseLU>
+#include <cstdint>
+#include <limits>
 #include <print>
 #include <ranges>
 #include <variant>
 #include <optional>
 #include <stdexcept>
 #include <unordered_map>
+#include <utility>
 #include "../util/vec2.h"
 
 namespace r = std::ranges;
@@ -19,8 +22,10 @@ namespace rv = std::ranges::views;
 
 namespace {
 
+    using point = aoc::vec2<int>;
     using rational = boost::multiprecision::cpp_rational;
-    using point = aoc::vec2<rational>;
+    using coordinates = Eigen::Matrix<rational, Eigen::Dynamic, 2>;
+    using matrix = Eigen::SparseMatrix<rational, Eigen::ColMajor, Eigen::Index>;
 
     enum class instruction_type {
         is,
@@ -66,16 +71,16 @@ namespace {
         switch (type) {
             case instruction_type::is:
                 obj = point{
-                    std::stoll(parts[3]),
-                    std::stoll(parts[4])
+                    std::stoi(parts[3]),
+                    std::stoi(parts[4])
                 };
                 break;
             case instruction_type::from:
                 obj = from_object{
                     parts[5],
                     point{
-                        std::stoll(parts[2]),
-                        std::stoll(parts[3])
+                        std::stoi(parts[2]),
+                        std::stoi(parts[3])
                     }
 
                 };
@@ -122,10 +127,9 @@ namespace {
                     if (!loc1 || !loc2) {
                         return {};
                     }
-                    auto sum = *loc1 + *loc2;
                     return point{
-                        sum.x / 2,
-                        sum.y / 2
+                        static_cast<int>((std::int64_t{loc1->x} + loc2->x) / 2),
+                        static_cast<int>((std::int64_t{loc1->y} + loc2->y) / 2)
                     };
                 },
 
@@ -134,7 +138,12 @@ namespace {
                     if (!loc) {
                         return {};
                     }
-                    return *loc + from.delta;
+                    auto x = std::int64_t{loc->x} + from.delta.x;
+                    auto y = std::int64_t{loc->y} + from.delta.y;
+                    if (!std::in_range<int>(x) || !std::in_range<int>(y)) {
+                        return std::nullopt;
+                    }
+                    return point{static_cast<int>(x), static_cast<int>(y)};
                 }
             },
             definitions.front().object
@@ -147,10 +156,10 @@ namespace {
     }
 
     std::string point_to_str(const std::optional<point>& pt) {
-        if (!pt || denominator(pt->x) != 1 || denominator(pt->y) != 1) {
+        if (!pt) {
             return "unresolved";
         }
-        return std::format("{},{}", pt->x.str(), pt->y.str());
+        return std::format("{},{}", pt->x, pt->y);
     }
 
     instr_table instructions_to_table(const std::vector<instruction>& instrs) {
@@ -166,80 +175,63 @@ namespace {
         return evaluate_variable("SHOVEL", table, variables);
     }
 
-    struct equation {
-        // Eliminate higher columns first. Column zero is the requested variable.
-        std::map<size_t, rational, std::greater<>> terms;
-        point rhs{};
-
-        void add_term(size_t column, const rational& coefficient) {
-            auto& sum = terms[column];
-            sum += coefficient;
-            if (sum == 0) {
-                terms.erase(column);
+    std::unordered_map<std::string, size_t> columns_for(const std::vector<instruction>& instrs) {
+        std::unordered_map<std::string, size_t> columns;
+        for (const auto& instr : instrs) {
+            columns.try_emplace(instr.subject, columns.size());
+            if (const auto* from = std::get_if<from_object>(&instr.object)) {
+                columns.try_emplace(from->loc, columns.size());
+            } else if (const auto* between = std::get_if<between_object>(&instr.object)) {
+                columns.try_emplace(between->loc1, columns.size());
+                columns.try_emplace(between->loc2, columns.size());
             }
         }
-
-        void eliminate(const equation& pivot) {
-            rational scale = terms.begin()->second / pivot.terms.begin()->second;
-            for (const auto& [column, coefficient] : pivot.terms) {
-                add_term(column, -scale * coefficient);
-            }
-            rhs = rhs - scale * pivot.rhs;
-        }
-    };
-
-    equation equation_for(const instruction& instr,
-            std::unordered_map<std::string, size_t>& columns) {
-        auto column_for = [&columns](const std::string& name) {
-            return columns.try_emplace(name, columns.size()).first->second;
-        };
-        equation row;
-        auto subject = column_for(instr.subject);
-        if (const auto* location = std::get_if<point>(&instr.object)) {
-            row.add_term(subject, 1);
-            row.rhs = *location;
-        } else if (const auto* from = std::get_if<from_object>(&instr.object)) {
-            row.add_term(subject, 1);
-            row.add_term(column_for(from->loc), -1);
-            row.rhs = from->delta;
-        } else {
-            const auto& between = std::get<between_object>(instr.object);
-            row.add_term(subject, 2);
-            row.add_term(column_for(between.loc1), -1);
-            row.add_term(column_for(between.loc2), -1);
-        }
-        return row;
+        return columns;
     }
 
-    std::optional<point> solve_for(const std::string& target, const std::vector<instruction>& instrs) {
-        std::unordered_map<std::string, size_t> columns{{target, 0}};
-        std::unordered_map<size_t, equation> pivots;
-        for (const auto& instr : instrs) {
-            auto row = equation_for(instr, columns);
-            while (!row.terms.empty()) {
-                auto column = row.terms.begin()->first;
-                auto pivot = pivots.find(column);
-                if (pivot == pivots.end()) {
-                    break;
-                }
-                row.eliminate(pivot->second);
-            }
-            if (!row.terms.empty()) {
-                auto column = row.terms.begin()->first;
-                pivots.emplace(column, std::move(row));
-            } else if (row.rhs != point{}) {
-                return std::nullopt;
+    std::optional<point> solve_for(
+            const std::string& target, const std::vector<instruction>& instrs) {
+
+        const auto columns = columns_for(instrs);
+        auto target_column = columns.find(target);
+        if (target_column == columns.end()) {
+            return std::nullopt;
+        }
+        matrix coefficients(instrs.size(), columns.size());
+        coordinates rhs = coordinates::Zero(instrs.size(), 2);
+        for (Eigen::Index i = 0; i < rhs.rows(); ++i) {
+            const auto& instr = instrs[i];
+            const auto subject = columns.at(instr.subject);
+            if (const auto* location = std::get_if<point>(&instr.object)) {
+                coefficients.coeffRef(i, subject) = 1;
+                rhs.row(i) << location->x, location->y;
+            } else if (const auto* from = std::get_if<from_object>(&instr.object)) {
+                coefficients.coeffRef(i, subject) = 1;
+                coefficients.coeffRef(i, columns.at(from->loc)) -= 1;
+                rhs.row(i) << from->delta.x, from->delta.y;
+            } else {
+                const auto& between = std::get<between_object>(instr.object);
+                coefficients.coeffRef(i, subject) = 2;
+                coefficients.coeffRef(i, columns.at(between.loc1)) -= 1;
+                coefficients.coeffRef(i, columns.at(between.loc2)) -= 1;
             }
         }
 
-        // A pivot in the last column to be eliminated fixes the target on its own.
-        auto target_row = pivots.find(0);
-        if (target_row == pivots.end()) {
+        coefficients.makeCompressed();
+
+        // If the rule rows are independent, solve (A Aᵀ) Y = B, then X = Aᵀ Y.
+        Eigen::SparseLU<matrix> lu(coefficients * coefficients.transpose());
+        if (lu.info() != Eigen::Success) {
             return std::nullopt;
         }
-        const auto& row = target_row->second;
-        const auto& coefficient = row.terms.at(0);
-        return point{row.rhs.x / coefficient, row.rhs.y / coefficient};
+        const coordinates weights = lu.solve(rhs);
+        const coordinates solution = coefficients.transpose() * weights;
+        if (coefficients * solution != rhs) {
+            return std::nullopt;
+        }
+        const auto& x = solution(target_column->second, 0);
+        const auto& y = solution(target_column->second, 1);
+        return point{x.convert_to<int>(), y.convert_to<int>()};
     }
 }
 
