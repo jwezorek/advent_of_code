@@ -2,17 +2,14 @@
 #include "../util/util.h"
 #include "y2026.h"
 #include <boost/multiprecision/cpp_int.hpp>
-#include <limits>
 #include <map>
 #include <functional>
 #include <print>
 #include <ranges>
 #include <variant>
 #include <optional>
-#include <memory>
+#include <stdexcept>
 #include <unordered_map>
-#include <unordered_set>
-#include <boost/scope/scope_exit.hpp>
 #include "../util/vec2.h"
 
 namespace r = std::ranges;
@@ -22,7 +19,8 @@ namespace rv = std::ranges::views;
 
 namespace {
 
-    using point = aoc::vec2<int>;
+    using rational = boost::multiprecision::cpp_rational;
+    using point = aoc::vec2<rational>;
 
     enum class instruction_type {
         is,
@@ -68,16 +66,16 @@ namespace {
         switch (type) {
             case instruction_type::is:
                 obj = point{
-                    std::stoi(parts[3]),
-                    std::stoi(parts[4])
+                    std::stoll(parts[3]),
+                    std::stoll(parts[4])
                 };
                 break;
             case instruction_type::from:
                 obj = from_object{
                     parts[5],
                     point{
-                        std::stoi(parts[2]),
-                        std::stoi(parts[3])
+                        std::stoll(parts[2]),
+                        std::stoll(parts[3])
                     }
 
                 };
@@ -94,39 +92,23 @@ namespace {
         return instr;
     }
 
-    using instruction_ptr = std::shared_ptr<instruction>;
-    using instr_table = std::unordered_map<std::string, std::vector<instruction_ptr>>;
-
-    std::optional<instruction> unique_var_definition(const std::string& var, const std::vector<instruction_ptr>& instr_refs) {
-        std::optional<instruction> definition;
-        for (const auto& instr : instr_refs) {
-            if (instr->subject == var) {
-                if (definition) {
-                    return std::nullopt;
-                }
-                definition = *instr;
-            }
-        }
-        return definition;
-    }
+    using instr_table = std::unordered_map<std::string, std::vector<instruction>>;
 
     std::optional<point> evaluate_variable(const std::string& var, const instr_table& instrs,
-            std::unordered_map<std::string, point>& variables, std::unordered_set<std::string>& active) {
+            std::unordered_map<std::string, point>& variables) {
 
-        if (!instrs.contains(var)) {
+        auto it = instrs.find(var);
+        if (it == instrs.end() || it->second.empty()) {
             return {};
+        }
+        const auto& definitions = it->second;
+        if (definitions.size() > 1) {
+            throw std::runtime_error("Multiple definitions for " + var);
         }
 
         if (variables.contains(var)) {
             return variables.at(var);
         }
-
-        const auto& variable_references = instrs.at(var);
-        auto instr = unique_var_definition(var, variable_references);
-        if (!instr || !active.insert(var).second) {
-            return {};
-        }
-        boost::scope::scope_exit pop_variable([&] { active.erase(var); });
 
         auto new_variable_value = std::visit(
             aoc::overload{
@@ -135,8 +117,8 @@ namespace {
                 },
 
                 [&](const between_object& between)->std::optional<point> {
-                    auto loc1 = evaluate_variable(between.loc1, instrs, variables, active);
-                    auto loc2 = evaluate_variable(between.loc2, instrs, variables, active);
+                    auto loc1 = evaluate_variable(between.loc1, instrs, variables);
+                    auto loc2 = evaluate_variable(between.loc2, instrs, variables);
                     if (!loc1 || !loc2) {
                         return {};
                     }
@@ -148,14 +130,14 @@ namespace {
                 },
 
                 [&](const from_object& from)->std::optional<point> {
-                    auto loc = evaluate_variable(from.loc, instrs, variables, active);
+                    auto loc = evaluate_variable(from.loc, instrs, variables);
                     if (!loc) {
                         return {};
                     }
                     return *loc + from.delta;
                 }
             },
-            instr->object
+            definitions.front().object
         );
         if (!new_variable_value) {
             return {};
@@ -165,47 +147,29 @@ namespace {
     }
 
     std::string point_to_str(const std::optional<point>& pt) {
-        if (!pt) {
+        if (!pt || denominator(pt->x) != 1 || denominator(pt->y) != 1) {
             return "unresolved";
         }
-        return std::format("{},{}", pt->x, pt->y);
+        return std::format("{},{}", pt->x.str(), pt->y.str());
     }
 
     instr_table instructions_to_table(const std::vector<instruction>& instrs) {
         instr_table table;
         for (const auto& instr : instrs) {
-            auto ref = std::make_shared<instruction>(instr);
-            auto add_reference = [&](const std::string& var) {
-                auto& refs = table[var];
-                if (refs.empty() || refs.back() != ref) {
-                    refs.push_back(ref);
-                }
-            };
-
-            add_reference(instr.subject);
-            if (const auto* from = std::get_if<from_object>(&instr.object)) {
-                add_reference(from->loc);
-            } else if (const auto* between = std::get_if<between_object>(&instr.object)) {
-                add_reference(between->loc1);
-                add_reference(between->loc2);
-            }
+            table[instr.subject].push_back(instr);
         }
         return table;
     }
 
     std::optional<point> shovel_location(const instr_table& table) {
         std::unordered_map<std::string, point> variables;
-        std::unordered_set<std::string> active;
-        return evaluate_variable("SHOVEL", table, variables, active);
+        return evaluate_variable("SHOVEL", table, variables);
     }
-
-    using rational = boost::multiprecision::cpp_rational;
 
     struct equation {
         // Eliminate higher columns first. Column zero is the requested variable.
         std::map<size_t, rational, std::greater<>> terms;
-        rational x = 0;
-        rational y = 0;
+        point rhs{};
 
         void add_term(size_t column, const rational& coefficient) {
             auto& sum = terms[column];
@@ -220,23 +184,24 @@ namespace {
             for (const auto& [column, coefficient] : pivot.terms) {
                 add_term(column, -scale * coefficient);
             }
-            x -= scale * pivot.x;
-            y -= scale * pivot.y;
+            rhs = rhs - scale * pivot.rhs;
         }
     };
 
-    equation equation_for(const instruction& instr, const auto& column_for) {
+    equation equation_for(const instruction& instr,
+            std::unordered_map<std::string, size_t>& columns) {
+        auto column_for = [&columns](const std::string& name) {
+            return columns.try_emplace(name, columns.size()).first->second;
+        };
         equation row;
         auto subject = column_for(instr.subject);
         if (const auto* location = std::get_if<point>(&instr.object)) {
             row.add_term(subject, 1);
-            row.x = location->x;
-            row.y = location->y;
+            row.rhs = *location;
         } else if (const auto* from = std::get_if<from_object>(&instr.object)) {
             row.add_term(subject, 1);
             row.add_term(column_for(from->loc), -1);
-            row.x = from->delta.x;
-            row.y = from->delta.y;
+            row.rhs = from->delta;
         } else {
             const auto& between = std::get<between_object>(instr.object);
             row.add_term(subject, 2);
@@ -246,42 +211,24 @@ namespace {
         return row;
     }
 
-    std::optional<point> solve_for(const std::string& target, const instr_table& table) {
-        if (!table.contains(target)) {
-            return std::nullopt;
-        }
-        std::vector<std::string> names{target};
+    std::optional<point> solve_for(const std::string& target, const std::vector<instruction>& instrs) {
         std::unordered_map<std::string, size_t> columns{{target, 0}};
-        auto column_for = [&](const std::string& name) {
-            auto [it, inserted] = columns.try_emplace(name, names.size());
-            if (inserted) {
-                names.push_back(name);
-            }
-            return it->second;
-        };
-
-        std::unordered_set<const instruction*> seen;
         std::unordered_map<size_t, equation> pivots;
-        for (size_t i = 0; i < names.size(); ++i) {
-            for (const auto& instr : table.at(names[i])) {
-                if (!seen.insert(instr.get()).second) {
-                    continue;
+        for (const auto& instr : instrs) {
+            auto row = equation_for(instr, columns);
+            while (!row.terms.empty()) {
+                auto column = row.terms.begin()->first;
+                auto pivot = pivots.find(column);
+                if (pivot == pivots.end()) {
+                    break;
                 }
-                auto row = equation_for(*instr, column_for);
-                while (!row.terms.empty()) {
-                    auto column = row.terms.begin()->first;
-                    auto pivot = pivots.find(column);
-                    if (pivot == pivots.end()) {
-                        break;
-                    }
-                    row.eliminate(pivot->second);
-                }
-                if (!row.terms.empty()) {
-                    auto column = row.terms.begin()->first;
-                    pivots.emplace(column, std::move(row));
-                } else if (row.x != 0 || row.y != 0) {
-                    return std::nullopt;
-                }
+                row.eliminate(pivot->second);
+            }
+            if (!row.terms.empty()) {
+                auto column = row.terms.begin()->first;
+                pivots.emplace(column, std::move(row));
+            } else if (row.rhs != point{}) {
+                return std::nullopt;
             }
         }
 
@@ -292,16 +239,7 @@ namespace {
         }
         const auto& row = target_row->second;
         const auto& coefficient = row.terms.at(0);
-        rational x = row.x / coefficient;
-        rational y = row.y / coefficient;
-        auto fits_coordinate = [](const rational& value) {
-            return denominator(value) == 1 && value >= std::numeric_limits<int>::min()
-                && value <= std::numeric_limits<int>::max();
-        };
-        if (!fits_coordinate(x) || !fits_coordinate(y)) {
-            return std::nullopt;
-        }
-        return point{x.convert_to<int>(), y.convert_to<int>()};
+        return point{row.rhs.x / coefficient, row.rhs.y / coefficient};
     }
 }
 
@@ -311,9 +249,9 @@ void aoc::y2026::day_07(const std::string& title) {
             aoc::input_path(2026, 7)
         ) | rv::transform(parse_instruction) | r::to<std::vector>();
 
-    auto table = instructions_to_table(inp);
+    auto definitions = instructions_to_table(inp);
     std::println("--- Day 7: {} ---", title);
-    std::println("  part 1: {}", point_to_str(shovel_location(table)));
-    std::println("  part 2: {}", point_to_str(solve_for("X", table)));
+    std::println("  part 1: {}", point_to_str(shovel_location(definitions)));
+    std::println("  part 2: {}", point_to_str(solve_for("X", inp)));
     
 }
