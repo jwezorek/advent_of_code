@@ -176,6 +176,28 @@ std::vector<std::string> aoc::extract_alphanumeric(const std::string& str) {
     return split(just_alnum, ' ');
 }
 
+std::vector<std::string> aoc::extract_alphanumeric_with_negtive_numbers(const std::string& str) {
+    auto is_alnum = [](unsigned char ch) { return std::isalnum(ch); };
+    auto is_digit = [](unsigned char ch) { return std::isdigit(ch); };
+
+    std::vector<std::string> tokens;
+    auto end = str.cbegin();
+    while (end != str.cend()) {
+        auto first = r::find_if(end, str.cend(), is_alnum);
+        if (first == str.cend()) {
+            break;
+        }
+
+        end = r::find_if_not(first, str.cend(), is_alnum);
+        if (first != str.cbegin() && *(first - 1) == '-' &&
+            r::all_of(first, end, is_digit)) {
+            --first;
+        }
+        tokens.emplace_back(first, end);
+    }
+    return tokens;
+}
+
 std::vector<int> aoc::extract_numbers(const std::string& str, bool allow_negatives) {
     std::function<bool(char)> is_digit = (allow_negatives) ?
         [](char ch)->bool {return std::isdigit(ch) || ch == '-'; } :
