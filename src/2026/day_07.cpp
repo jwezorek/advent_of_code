@@ -162,15 +162,14 @@ namespace {
         return std::format("{},{}", pt->x, pt->y);
     }
 
-    instr_table instructions_to_table(const std::vector<instruction>& instrs) {
+    std::optional<point> evaluate(const std::string& var, 
+            const std::vector<instruction>& instrs) {
+
         instr_table table;
         for (const auto& instr : instrs) {
             table[instr.subject].push_back(instr);
         }
-        return table;
-    }
 
-    std::optional<point> shovel_location(const instr_table& table) {
         std::unordered_map<std::string, point> variables;
         return evaluate_variable("SHOVEL", table, variables);
     }
@@ -241,9 +240,8 @@ void aoc::y2026::day_07(const std::string& title) {
             aoc::input_path(2026, 7)
         ) | rv::transform(parse_instruction) | r::to<std::vector>();
 
-    auto definitions = instructions_to_table(inp);
     std::println("--- Day 7: {} ---", title);
-    std::println("  part 1: {}", point_to_str(shovel_location(definitions)));
+    std::println("  part 1: {}", point_to_str(evaluate("SHOVEL", inp)));
     std::println("  part 2: {}", point_to_str(solve_for("X", inp)));
     
 }
