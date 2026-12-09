@@ -183,7 +183,7 @@ namespace {
         return score;
     }
 
-    [[nodiscard]] grid deduce_traces(grid g) {
+    grid deduce_traces(grid g) {
         auto [wd, hgt] = dimensions(g);
         bool made_deduction = false;
         do {
@@ -244,13 +244,8 @@ namespace {
         return g;
     }
 
-    struct trace_analysis {
-        int closed_loops = 0;
-        bool has_open_traces = false;
-    };
-
-    trace_analysis inspect_traces(const grid& g) {
-        trace_analysis result;
+    int count_loops(const grid& g) {
+        int loops = 0;
         auto [wd, hgt] = dimensions(g);
         std::vector<std::vector<bool>> seen(hgt, std::vector<bool>(wd));
         for (int y = 0; y < hgt; ++y) {
@@ -278,13 +273,11 @@ namespace {
                     }
                 }
                 if (closed) {
-                    ++result.closed_loops;
-                } else {
-                    result.has_open_traces = true;
+                    ++loops;
                 }
             }
         }
-        return result;
+        return loops;
     }
 
     std::vector<std::string> next_states(
@@ -324,14 +317,14 @@ namespace {
             queue.pop();
 
             auto grid = unpack_state(g, state, empty_to_loc);
-            auto traces = inspect_traces(grid);
+            auto loops = count_loops(grid);
             auto empties = r::count(state, '.');
 
-            if (traces.closed_loops == 1 && empties == 0 && !traces.has_open_traces) {
+            if (loops == 1 && empties == 0) {
                 return grid;
             }
 
-            if (traces.closed_loops != 0 || empties == 0) {
+            if (loops != 0 || empties == 0) {
                 continue;
             }
 
