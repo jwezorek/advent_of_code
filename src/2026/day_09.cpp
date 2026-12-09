@@ -105,18 +105,6 @@ namespace {
         ) | r::to<std::vector>();
     }
 
-    std::vector<vec2> neighbors(const grid& g, const vec2& loc) {
-        return directions() | rv::transform(
-            [&](direction d)->vec2 {
-                return loc + offset_from_dir(d);
-            }
-        ) | rv::filter(
-            [&](vec2 v)->bool {
-                return is_in_grid(g, v);
-            }
-        ) | r::to<std::vector>();
-    }
-
     std::vector<direction> forced_connections(const grid& g, const vec2& loc) {
         std::vector<direction> forced;
         for (auto dir : directions()) {
