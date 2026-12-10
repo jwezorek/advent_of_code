@@ -15,7 +15,7 @@ void aoc::y2026::do_advent_of_code(int day) {
         []() { day_07( "Lava Flows" ); },
         []() { day_08( "Word Pass" ); },
         []() { day_09( "Peaceful Parlor" ); },
-        []() { day_10( "<unknown>" ); },
+        []() { day_10( "Icy Expanse" ); },
         []() { day_11( "<unknown>" ); },
         []() { day_12( "<unknown>" ); }
     };

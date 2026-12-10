@@ -141,6 +141,21 @@ namespace aoc {
             ) | rv::join;
     }
 
+    template <class T, class ElementHash = std::hash<T>>
+    struct vector_hash {
+        std::size_t operator()(const std::vector<T>& values) const {
+            const ElementHash hash_element{};
+            std::size_t seed = values.size();
+
+            for (const auto& value : values) {
+                seed ^= hash_element(value) + 0x9e3779b9u
+                    + (seed << 6) + (seed >> 2);
+            }
+
+            return seed;
+        }
+    };
+
     template<typename ... Ts>                                                 // (7) 
     struct overload : Ts ... {
         using Ts::operator() ...;
