@@ -7,7 +7,7 @@
 #include <functional>
 #include <print>
 #include <ranges>
-#include <unordered_set>
+#include <unordered_map>
 #include <queue>
 #include <utility>
 
@@ -210,65 +210,67 @@ namespace {
         }
 
         std::vector<pair_distances> pairs;
-        int limit = 0;
         for (auto [i, j] : aoc::two_combos_indices(count)) {
             auto table = build_pair_distances(chambers, i, j);
-            int distance = table.remaining(start);
-            if (distance < 0 || count == 2) {
-                return distance;
+            if (count == 2) {
+                return table.remaining(start);
             }
-            limit = std::max(limit, distance);
             pairs.push_back(std::move(table));
         }
 
-        const std::vector<int> goal(count, 0);
-        // Search in BFS order within a move limit. A pair that needs more
-        // broadcasts than we have left rules out this state for this pass.
-        for (;; ++limit) {
-            std::unordered_set<std::vector<int>, aoc::vector_hash<int>> visited{ start };
-            std::queue<std::vector<int>> queue;
-            queue.push(start);
-            bool exceeded_limit = false;
+        // Every solution must finish even the pair that needs the most moves.
+        auto heuristic = [&](const std::vector<int>& positions) {
+            int estimate = 0;
+            for (const auto& pair : pairs) {
+                int remaining = pair.remaining(positions);
+                if (remaining < 0) {
+                    return -1;
+                }
+                estimate = std::max(estimate, remaining);
+            }
+            return estimate;
+        };
 
-            for (int depth = 0; !queue.empty(); ++depth) {
-                for (auto level_size = queue.size(); level_size > 0; --level_size) {
-                    auto positions = std::move(queue.front());
-                    queue.pop();
-                    if (positions == goal) {
-                        return depth;
-                    }
-                    for (int dir = 0; dir < 4; ++dir) {
-                        auto next = positions;
-                        for (int i = 0; i < count; ++i) {
-                            next[i] = chambers[i].moves[positions[i]][dir];
-                        }
-                        // The first arrival this pass has the most moves left.
-                        if (!visited.insert(next).second) {
-                            continue;
-                        }
-                        bool feasible = true;
-                        for (const auto& pair : pairs) {
-                            const int remaining = pair.remaining(next);
-                            if (remaining < 0) {
-                                feasible = false;
-                                break;
-                            }
-                            if (remaining > limit - depth - 1) {
-                                exceeded_limit = true;
-                                feasible = false;
-                                break;
-                            }
-                        }
-                        if (feasible) {
-                            queue.push(std::move(next));
-                        }
-                    }
+        int initial_estimate = heuristic(start);
+        if (initial_estimate < 0) {
+            return -1;
+        }
+        const std::vector<int> goal(count, 0);
+        std::unordered_map<std::vector<int>, int, aoc::vector_hash<int>> best_cost{ {start, 0} };
+        aoc::priority_queue<std::vector<int>, aoc::vector_hash<int>> frontier;
+        frontier.insert(start, initial_estimate);
+
+        while (!frontier.empty()) {
+            auto positions = frontier.extract_min();
+            int cost = best_cost.at(positions);
+            if (positions == goal) {
+                return cost;
+            }
+
+            int next_cost = cost + 1;
+            for (int dir = 0; dir < 4; ++dir) {
+                auto next = positions;
+                for (int i = 0; i < count; ++i) {
+                    next[i] = chambers[i].moves[positions[i]][dir];
+                }
+                auto known = best_cost.find(next);
+                if (known != best_cost.end() && known->second <= next_cost) {
+                    continue;
+                }
+                int remaining = heuristic(next);
+                if (remaining < 0) {
+                    continue;
+                }
+                best_cost.insert_or_assign(next, next_cost);
+                int priority = next_cost + remaining;
+                if (frontier.contains(next)) {
+                    frontier.change_priority(next, priority);
+                } else {
+                    frontier.insert(next, priority);
                 }
             }
-            if (!exceeded_limit) {
-                return -1;
-            }
         }
+        return -1;
     }
 
 }
