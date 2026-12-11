@@ -84,9 +84,7 @@ namespace {
             interval::closed(instr.arg - hi, instr.arg - lo);
 
         if (!instr.if_clause) {
-            accumulator_set set;
-            set.add(acc1_if_ran);
-            return set;
+            return accumulator_set{ acc1_if_ran };
         }
 
         accumulator_set candidates;
