@@ -253,22 +253,19 @@ std::vector<std::vector<std::string>> aoc::group_strings_separated_by_blank_line
 }
 
 std::vector<int64_t> aoc::extract_numbers_int64(const std::string& str, bool allow_negatives) {
-    std::function<bool(char)> is_digit = (allow_negatives) ?
-        [](char ch)->bool {return std::isdigit(ch) || ch == '-'; } :
-        [](char ch)->bool {return std::isdigit(ch); };
-    auto just_numbers = aoc::collapse_whitespace(str |
-        rv::transform(
-            [is_digit](char ch)->char {
-                return (is_digit(ch)) ? ch : ' ';
-            }
-        ) | r::to<std::string>()
-                );
-    auto pieces = split(just_numbers, ' ');
-    pieces = pieces |
-        rv::filter([](auto&& str) {return !str.empty(); }) |
-        r::to<std::vector<std::string>>();
-    return pieces |
-        rv::transform(
-            string_to_int64
-        ) | r::to<std::vector<int64_t>>();
+    auto is_digit = [](unsigned char ch) { return std::isdigit(ch); };
+    std::vector<int64_t> numbers;
+    auto end = str.cbegin();
+    while (end != str.cend()) {
+        auto first = r::find_if(end, str.cend(), is_digit);
+        if (first == str.cend()) {
+            break;
+        }
+        end = r::find_if_not(first, str.cend(), is_digit);
+        if (allow_negatives && first != str.cbegin() && *(first - 1) == '-') {
+            --first;
+        }
+        numbers.push_back(string_to_int64(std::string(first, end)));
+    }
+    return numbers;
 }
